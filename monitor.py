@@ -20,7 +20,10 @@ import hashlib
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import re
+
 import nmap
+import serial
 from scapy.all import ARP, Ether, srp, sniff, Dot11, Dot11Deauth, conf
 
 # Suppress scapy warnings
@@ -36,6 +39,8 @@ IFACE = os.environ.get("NETGUARD_IFACE", "eth0")
 SCAN_INTERVAL = int(os.environ.get("NETGUARD_SCAN_INTERVAL", "120"))  # seconds
 PORT_SCAN_INTERVAL = int(os.environ.get("NETGUARD_PORT_SCAN_INTERVAL", "3600"))  # hourly
 KNOWN_DEVICES_FILE = DATA_DIR / "known_devices.json"
+FLIPPER_PORT = os.environ.get("NETGUARD_FLIPPER_PORT", "/dev/serial/by-id/usb-Flipper_Devices_Inc._Flipper_Oloret_flip_Oloret-if00")
+FLIPPER_BAUD = int(os.environ.get("NETGUARD_FLIPPER_BAUD", "115200"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -255,42 +260,61 @@ def scan_ports(mac, ip):
 
 
 def scan_wifi_aps():
-    """Scan for nearby WiFi access points to detect rogues."""
-    log.info("Scanning for WiFi access points")
+    """Scan for nearby WiFi access points via Flipper Zero + Marauder."""
+    log.info("Scanning for WiFi access points via Flipper/Marauder")
     try:
-        result = subprocess.run(
-            ["iw", "dev", "wlan0", "scan", "trigger"],
-            capture_output=True, text=True, timeout=10
-        )
-        time.sleep(3)
-        result = subprocess.run(
-            ["iw", "dev", "wlan0", "scan", "dump"],
-            capture_output=True, text=True, timeout=30
-        )
-        if result.returncode != 0:
-            log.warning(f"WiFi scan failed: {result.stderr.strip()}")
-            return []
+        ser = serial.Serial(FLIPPER_PORT, FLIPPER_BAUD, timeout=1)
+        time.sleep(0.5)
 
+        # Threaded reader to drain buffer and prevent overflow
+        output_chunks = []
+        stop_reading = False
+
+        def reader():
+            while not stop_reading:
+                try:
+                    if ser.in_waiting:
+                        output_chunks.append(ser.read(ser.in_waiting).decode('utf-8', errors='replace'))
+                    time.sleep(0.05)
+                except Exception:
+                    break
+
+        t = threading.Thread(target=reader, daemon=True)
+        t.start()
+
+        # Run AP scan for 10 seconds
+        ser.write(b'scanap\n')
+        time.sleep(10)
+        ser.write(b'stopscan\n')
+        time.sleep(2)
+
+        # Clear scan output, get clean list
+        output_chunks.clear()
+        ser.write(b'list -a\n')
+        time.sleep(2)
+
+        stop_reading = True
+        t.join(timeout=2)
+        ser.close()
+
+        list_output = ''.join(output_chunks)
+
+        # Parse Marauder list output: [0][CH:6] SSID -RSSI
         aps = []
-        current_ap = {}
-        for line in result.stdout.splitlines():
-            line = line.strip()
-            if line.startswith("BSS "):
-                if current_ap:
-                    aps.append(current_ap)
-                bssid = line.split("(")[0].replace("BSS ", "").strip()
-                current_ap = {"bssid": bssid.lower()}
-            elif line.startswith("SSID:"):
-                current_ap["ssid"] = line.split(":", 1)[1].strip()
-            elif line.startswith("signal:"):
-                current_ap["signal"] = line.split(":")[1].strip()
-            elif line.startswith("freq:"):
-                current_ap["freq"] = line.split(":")[1].strip()
+        for line in list_output.splitlines():
+            m = re.match(r'\[(\d+)\]\[CH:(\d+)\]\s+(.+?)\s+(-\d+)', line)
+            if m:
+                idx, channel, ssid_or_bssid, rssi = m.groups()
+                # Marauder shows BSSID if SSID is hidden
+                is_bssid = re.match(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$', ssid_or_bssid, re.I)
+                aps.append({
+                    "bssid": ssid_or_bssid.lower() if is_bssid else "",
+                    "ssid": "" if is_bssid else ssid_or_bssid,
+                    "signal": f"{rssi} dBm",
+                    "channel": channel,
+                })
 
-        if current_ap:
-            aps.append(current_ap)
-
-        log.info(f"Found {len(aps)} access points")
+        log.info(f"Found {len(aps)} access points via Flipper/Marauder")
 
         # Check for evil twins (same SSID, different BSSID)
         ssid_map = {}
@@ -323,8 +347,8 @@ def scan_wifi_aps():
         conn.close()
         return aps
 
-    except subprocess.TimeoutExpired:
-        log.warning("WiFi scan timed out")
+    except serial.SerialException as e:
+        log.warning(f"Flipper serial error (is UART bridge running?): {e}")
         return []
     except Exception as e:
         log.error(f"WiFi scan error: {e}")
