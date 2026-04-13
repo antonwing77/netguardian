@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-NetGuard - Network Security Monitor
+NetGuardian - Network Security Monitor
 Monitors the local network for security threats:
   - New/unknown device detection via ARP scanning
   - ARP spoofing detection
@@ -368,7 +368,7 @@ def arp_monitor_thread():
 
 def main_loop():
     """Main scanning loop."""
-    log.info(f"NetGuard starting - monitoring {NETWORK} on {IFACE}")
+    log.info(f"NetGuardian starting - monitoring {NETWORK} on {IFACE}")
     log.info(f"Scan interval: {SCAN_INTERVAL}s, Port scan interval: {PORT_SCAN_INTERVAL}s")
 
     init_db()

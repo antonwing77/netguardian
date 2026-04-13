@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-NetGuard Web Dashboard
+NetGuardian Web Dashboard
 Displays network security monitoring data from the SQLite database.
 """
 

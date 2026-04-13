@@ -1,12 +1,12 @@
-# NetGuard
+# NetGuardian
 
 A lightweight network intrusion detection system (IDS) built for Raspberry Pi. Monitors a home or small office network in real time, detecting new devices, ARP spoofing attacks, rogue access points, and open ports on unknown hosts.
 
 ## Why I Built This
 
-I wanted network visibility beyond what a consumer router provides. Most home networks have no monitoring at all. If a new device joins, if someone starts ARP spoofing, or if a rogue access point appears mimicking your SSID, you'd never know. NetGuard fixes that.
+I wanted network visibility beyond what a consumer router provides. Most home networks have no monitoring at all. If a new device joins, if someone starts ARP spoofing, or if a rogue access point appears mimicking your SSID, you'd never know. NetGuardian fixes that.
 
-It runs on a Raspberry Pi 5 connected to my home network alongside a Flipper Zero with a WiFi dev board. The Flipper's WiFi adapter handles a secondary access point for isolated devices, while NetGuard monitors the primary network through the Pi's ethernet interface.
+It runs on a Raspberry Pi 5 connected to my home network alongside a Flipper Zero with a WiFi dev board. The Flipper's WiFi adapter handles a secondary access point for isolated devices, while NetGuardian monitors the primary network through the Pi's ethernet interface.
 
 ## What It Does
 
@@ -24,7 +24,7 @@ It runs on a Raspberry Pi 5 connected to my home network alongside a Flipper Zer
 │  Raspberry Pi 5                                  │
 │                                                  │
 │  ┌─────────────┐    ┌──────────────────────────┐ │
-│  │  monitor.py  │───▶│  SQLite (netguard.db)    │ │
+│  │  monitor.py  │───▶│  SQLite (netguardian.db)    │ │
 │  │  (root)      │    └──────────┬───────────────┘ │
 │  │              │               │                 │
 │  │  - ARP scan  │    ┌──────────▼───────────────┐ │
@@ -58,8 +58,8 @@ It runs on a Raspberry Pi 5 connected to my home network alongside a Flipper Zer
 ### Install
 
 ```bash
-git clone https://github.com/antonwing77/netguard.git
-cd netguard
+git clone https://github.com/antonwing77/netguardian.git
+cd netguardian
 pip install -r requirements.txt
 ```
 
@@ -89,9 +89,9 @@ python3 dashboard.py
 ### Systemd (recommended)
 
 ```bash
-# /etc/systemd/system/netguard-monitor.service
+# /etc/systemd/system/netguardian-monitor.service
 [Unit]
-Description=NetGuard Network Security Monitor
+Description=NetGuardian Network Security Monitor
 After=network-online.target
 
 [Service]
@@ -99,8 +99,8 @@ Type=simple
 Environment=NETGUARD_NETWORK=192.168.1.0/24
 Environment=NETGUARD_IFACE=eth0
 Environment=NETGUARD_KNOWN_SSIDS=MyWiFi
-ExecStart=/usr/bin/python3 /path/to/netguard/monitor.py
-WorkingDirectory=/path/to/netguard
+ExecStart=/usr/bin/python3 /path/to/netguardian/monitor.py
+WorkingDirectory=/path/to/netguardian
 Restart=on-failure
 
 [Install]
