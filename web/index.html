@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetGuard - Network Security Monitor</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; line-height: 1.5; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 4px; }
+    h1 span { color: #22c55e; }
+    .subtitle { color: #64748b; font-size: 0.85rem; margin-bottom: 24px; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .stat-card { background: #1a1d27; border: 1px solid #2a2d3a; border-radius: 8px; padding: 16px; }
+    .stat-value { font-size: 1.8rem; font-weight: 700; }
+    .stat-label { font-size: 0.78rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-card.critical { border-color: #ef4444; }
+    .stat-card.critical .stat-value { color: #ef4444; }
+    .stat-card.warning .stat-value { color: #f59e0b; }
+    .stat-card.good .stat-value { color: #22c55e; }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid #2a2d3a; }
+    .tab { padding: 10px 20px; cursor: pointer; color: #64748b; font-size: 0.9rem; font-weight: 500; border-bottom: 2px solid transparent; transition: all 0.2s; }
+    .tab:hover { color: #e2e8f0; }
+    .tab.active { color: #22c55e; border-color: #22c55e; }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { text-align: left; padding: 10px 12px; color: #64748b; font-weight: 600; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.05em; border-bottom: 1px solid #2a2d3a; }
+    td { padding: 10px 12px; border-bottom: 1px solid #1e2130; }
+    tr:hover { background: #1a1d27; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; }
+    .badge-critical { background: #3b1219; color: #ef4444; }
+    .badge-warning { background: #3b2e10; color: #f59e0b; }
+    .badge-info { background: #0f2a3b; color: #3b82f6; }
+    .badge-known { background: #0f2b1a; color: #22c55e; }
+    .badge-unknown { background: #3b2e10; color: #f59e0b; }
+
+    .btn { padding: 4px 10px; border: 1px solid #2a2d3a; border-radius: 4px; background: #1a1d27; color: #e2e8f0; cursor: pointer; font-size: 0.78rem; transition: all 0.2s; }
+    .btn:hover { border-color: #22c55e; color: #22c55e; }
+    .btn-sm { padding: 2px 8px; font-size: 0.72rem; }
+
+    .port-list { display: flex; flex-wrap: wrap; gap: 4px; }
+    .port-tag { background: #1e2130; padding: 2px 6px; border-radius: 3px; font-size: 0.72rem; color: #94a3b8; }
+
+    .refresh-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .last-update { font-size: 0.78rem; color: #64748b; }
+    #status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .alert-msg { max-width: 500px; word-break: break-word; }
+    .time-ago { color: #64748b; font-size: 0.78rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="refresh-bar">
+      <div>
+        <h1><span>Net</span>Guard</h1>
+        <p class="subtitle">Network Security Monitor</p>
+      </div>
+      <div>
+        <span id="status-dot"></span>
+        <span class="last-update" id="last-update">Loading...</span>
+      </div>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="devices">Devices</div>
+      <div class="tab" data-tab="alerts">Alerts</div>
+      <div class="tab" data-tab="scans">Scan Log</div>
+    </div>
+
+    <div class="panel active" id="panel-devices">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>IP</th>
+            <th>MAC</th>
+            <th>Vendor</th>
+            <th>Label</th>
+            <th>Open Ports</th>
+            <th>Last Seen</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="devices-body"></tbody>
+      </table>
+    </div>
+
+    <div class="panel" id="panel-alerts">
+      <table>
+        <thead>
+          <tr>
+            <th>Severity</th>
+            <th>Type</th>
+            <th>Message</th>
+            <th>Time</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="alerts-body"></tbody>
+      </table>
+    </div>
+
+    <div class="panel" id="panel-scans">
+      <table>
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Devices Found</th>
+            <th>Duration</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="scans-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API = '';
+    let currentTab = 'devices';
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        currentTab = tab.dataset.tab;
+        document.getElementById('panel-' + currentTab).classList.add('active');
+      });
+    });
+
+    function timeAgo(ts) {
+      if (!ts) return '-';
+      const diff = (Date.now() - new Date(ts).getTime()) / 1000;
+      if (diff < 60) return Math.floor(diff) + 's ago';
+      if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+      if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+      return Math.floor(diff / 86400) + 'd ago';
+    }
+
+    async function loadSummary() {
+      try {
+        const r = await fetch(API + '/api/summary');
+        const d = await r.json();
+        const critClass = d.critical_alerts > 0 ? 'critical' : '';
+        const unknownClass = d.unknown_devices > 0 ? 'warning' : 'good';
+        document.getElementById('stats').innerHTML = `
+          <div class="stat-card good"><div class="stat-value">${d.active_devices}</div><div class="stat-label">Active Devices</div></div>
+          <div class="stat-card"><div class="stat-value">${d.total_devices}</div><div class="stat-label">Total Seen</div></div>
+          <div class="stat-card ${unknownClass}"><div class="stat-value">${d.unknown_devices}</div><div class="stat-label">Unknown Devices</div></div>
+          <div class="stat-card ${critClass}"><div class="stat-value">${d.unacked_alerts}</div><div class="stat-label">Open Alerts</div></div>
+          <div class="stat-card"><div class="stat-value">${d.devices_with_open_ports}</div><div class="stat-label">With Open Ports</div></div>
+          <div class="stat-card"><div class="stat-value">${d.total_scans}</div><div class="stat-label">Total Scans</div></div>
+        `;
+        document.getElementById('last-update').textContent = d.last_scan ? 'Last scan: ' + timeAgo(d.last_scan) : 'No scans yet';
+      } catch (e) { console.error('Summary error', e); }
+    }
+
+    async function loadDevices() {
+      try {
+        const r = await fetch(API + '/api/devices');
+        const devices = await r.json();
+        const tbody = document.getElementById('devices-body');
+        tbody.innerHTML = devices.map(d => {
+          const statusBadge = d.known ? '<span class="badge badge-known">Known</span>' : '<span class="badge badge-unknown">Unknown</span>';
+          const ports = (d.open_ports || []).map(p => `<span class="port-tag">${p.port}/${p.service}</span>`).join('');
+          const action = d.known
+            ? `<button class="btn btn-sm" onclick="markUnknown('${d.mac}')">Unmark</button>`
+            : `<button class="btn btn-sm" onclick="markKnown('${d.mac}')">Mark Known</button>`;
+          return `<tr>
+            <td>${statusBadge}</td>
+            <td>${d.ip}</td>
+            <td style="font-family:monospace;font-size:0.78rem">${d.mac}</td>
+            <td>${d.vendor || '-'}</td>
+            <td>${d.label || '-'}</td>
+            <td><div class="port-list">${ports || '-'}</div></td>
+            <td class="time-ago">${timeAgo(d.last_seen)}</td>
+            <td>${action}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) { console.error('Devices error', e); }
+    }
+
+    async function loadAlerts() {
+      try {
+        const r = await fetch(API + '/api/alerts?limit=100');
+        const alerts = await r.json();
+        const tbody = document.getElementById('alerts-body');
+        tbody.innerHTML = alerts.map(a => {
+          const badge = `<span class="badge badge-${a.severity}">${a.severity}</span>`;
+          const ack = a.acknowledged ? '<span class="time-ago">Acked</span>' : `<button class="btn btn-sm" onclick="ackAlert(${a.id})">Ack</button>`;
+          return `<tr>
+            <td>${badge}</td>
+            <td>${a.type}</td>
+            <td class="alert-msg">${a.message}</td>
+            <td class="time-ago">${timeAgo(a.timestamp)}</td>
+            <td>${ack}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) { console.error('Alerts error', e); }
+    }
+
+    async function loadScans() {
+      try {
+        const r = await fetch(API + '/api/scans?limit=50');
+        const scans = await r.json();
+        const tbody = document.getElementById('scans-body');
+        tbody.innerHTML = scans.map(s => `<tr>
+          <td>${s.type}</td>
+          <td>${s.device_count}</td>
+          <td>${s.duration_ms}ms</td>
+          <td class="time-ago">${timeAgo(s.timestamp)}</td>
+        </tr>`).join('');
+      } catch (e) { console.error('Scans error', e); }
+    }
+
+    async function markKnown(mac) {
+      const label = prompt('Label for this device (e.g. "Living Room TV"):') || '';
+      await fetch(API + '/api/devices/' + mac + '/known', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({label}) });
+      loadDevices();
+      loadSummary();
+    }
+
+    async function markUnknown(mac) {
+      await fetch(API + '/api/devices/' + mac + '/unknown', { method: 'POST' });
+      loadDevices();
+      loadSummary();
+    }
+
+    async function ackAlert(id) {
+      await fetch(API + '/api/alerts/' + id + '/ack', { method: 'POST' });
+      loadAlerts();
+      loadSummary();
+    }
+
+    function refresh() {
+      loadSummary();
+      loadDevices();
+      loadAlerts();
+      loadScans();
+    }
+
+    refresh();
+    setInterval(refresh, 15000);
+  </script>
+</body>
+</html>
