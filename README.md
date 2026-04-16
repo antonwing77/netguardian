@@ -24,23 +24,23 @@ NetGuardian runs on a Raspberry Pi 5 and uses a Flipper Zero with an ESP32 Marau
 │  Raspberry Pi 5                                      │
 │                                                      │
 │  ┌─────────────┐    ┌──────────────────────────────┐ │
-│  │  monitor.py  │───▶│  SQLite (netguardian.db)     │ │
+│  │  monitor.py  │───▶│  SQLite (netguardian.db)    │ │
 │  │  (root)      │    └──────────┬──────────────────┘ │
 │  │              │               │                    │
 │  │  - ARP scan  │    ┌──────────▼──────────────────┐ │
-│  │  - ARP sniff │    │  dashboard.py (Flask)        │ │
-│  │  - WiFi scan │    │  port 8085                   │ │
-│  │  - Port scan │    │  - REST API                  │ │
-│  └──┬───────┬───┘    │  - Web UI                    │ │
+│  │  - ARP sniff │    │  dashboard.py (Flask)       │ │
+│  │  - WiFi scan │    │  port 8085                  │ │
+│  │  - Port scan │    │  - REST API                 │ │
+│  └──┬───────┬───┘    │  - Web UI                   │ │
 │     │       │        └─────────────────────────────┘ │
-│     │       │ serial (115200 baud)                    │
+│     │       │ serial (115200 baud)                   │
 │     │       │                                        │
 │     │       ▼                                        │
 │     │   ┌──────────────────────────────┐             │
 │     │   │  Flipper Zero (USB-UART)     │             │
 │     │   │  └─ ESP32-S2 WiFi Dev Board  │             │
-│     │   │     (Marauder firmware)       │             │
-│     │   │     scanap / list -a          │             │
+│     │   │     (Marauder firmware)      │             │
+│     │   │     scanap / list -a         │             │
 │     │   └──────────────────────────────┘             │
 │     │                                                │
 │eth0 │  ┌────────────┐                                │
